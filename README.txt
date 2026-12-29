@@ -1,4 +1,4 @@
-﻿即時字幕（sensevoice-live-captions）0.3.0
+﻿即時字幕（sensevoice-live-transcribe）0.3.1
 把老師說的話即時變成螢幕上的文字，給聽障學生上課時輔助使用。
 
 【需要的設備】
@@ -9,7 +9,7 @@
 
 【第一次使用】
 1. 在壓縮檔上按右鍵，選「解壓縮全部」。請不要直接在壓縮檔裡執行。
-2. 打開解壓縮後的資料夾，按兩下 sensevoice-live-captions.exe。
+2. 打開解壓縮後的資料夾，按兩下 sensevoice-live-transcribe.exe。
    旁邊的 app 資料夾是程式的一部分，請不要刪除或搬走。
 3. 如果 Windows 出現「已保護您的電腦」，是因為程式沒有購買數位簽章。
    確認檔案是可信任的人給您的，再按「其他資訊」→「仍要執行」。
@@ -47,7 +47,7 @@ F11          全螢幕，按 Esc 離開
 打開「詞庫」，複製全部文字，貼到對方的「詞庫」裡，再按「儲存」。
 
 【移除】
-刪除整個資料夾即可。設定和詞庫在 %LOCALAPPDATA%\sensevoice-live-captions，
+刪除整個資料夾即可。設定和詞庫在 %LOCALAPPDATA%\sensevoice-live-transcribe，
 不需要時可以一起刪除。
 
 授權資訊請見 app\licenses 資料夾。

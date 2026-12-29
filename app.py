@@ -11,10 +11,10 @@ from tkinter import filedialog, messagebox
 
 from widgets import FONT, Meter, Pill, icon_font
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 TITLE = "即時字幕"
 BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "sensevoice-live-captions")
+DATA = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "sensevoice-live-transcribe")
 PARAGRAPH_GAP = 2.5   # a silence this long (seconds) starts a new paragraph
 THEMES = {
     "dark": dict(bg="#13171C", fg="#F7F8FA", live="#FFD166", bar="#1B2128", btn="#2A323C", hover="#374250",

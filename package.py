@@ -2,7 +2,7 @@
 import os, shutil, sys, zipfile
 from importlib import metadata
 ROOT = os.path.dirname(os.path.abspath(__file__))
-NAME = "sensevoice-live-captions"
+NAME = "sensevoice-live-transcribe"
 folder = os.path.join(ROOT, sys.argv[2] if len(sys.argv) > 2 else "dist", NAME)
 lic = os.path.join(folder, "app", "licenses")
 shutil.copy(os.path.join(ROOT, "README.txt"), folder)
