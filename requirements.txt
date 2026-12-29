@@ -1,0 +1,8 @@
+numpy==2.6.0
+opencc-python-reimplemented==0.1.7
+pillow==13.0.0
+pyinstaller==6.22.3
+pypinyin==0.56.0
+sherpa-onnx-core==2.0.4
+sherpa_onnx==2.0.4
+sounddevice==0.5.6

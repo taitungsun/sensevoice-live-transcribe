@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+models/
+dist/
+dist-*/
+release/
+字幕_*.txt
+settings.json
+words.txt
