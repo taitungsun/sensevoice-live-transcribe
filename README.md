@@ -1,12 +1,12 @@
 # SPEDKIT 即時字幕
 
-把老師說的話即時變成螢幕上的文字，給聽障學生上課時輔助使用。SPEDKIT 特教工具箱的輔助工具。
+把老師說的話即時變成螢幕上的文字，給需要搭配文字理解課堂內容的學生使用。SPEDKIT 特教工具箱的輔助工具。
 
 ![上課時的字幕畫面](docs/captions.png)
 
 - **離線使用**：不需要網路、帳號，也不用另外下載語音模型
 - **字大又清楚**：可以調整大小，切換黑底或白底
-- **臺灣繁體字，有標點**：一邊說一邊顯示
+- **繁體字，有標點**：一邊說一邊顯示
 - **自訂詞庫（選用）**：加入人名或專有名詞，聲音相同時會自動寫對
 - **麥克風提醒**：沒有聲音時會出現紅色提示
 
@@ -75,6 +75,10 @@
 打開「自訂詞庫」，按「複製全部」，把文字傳給對方。
 對方打開「自訂詞庫」，在格子裡貼上，就會全部加入。
 
+## 更新
+
+關閉程式，下載新版壓縮檔並解壓縮，開啟新版確認正常後，再刪除舊資料夾。設定和自訂詞庫會保留。
+
 ## 移除
 
 刪除整個資料夾即可。設定和自訂詞庫在 `%LOCALAPPDATA%\sensevoice-live-transcribe`，不需要時可以一起刪除。
@@ -86,4 +90,13 @@ Mastodon：[@izensun](https://mastodon.social/@izensun)
 ## 開發
 
 從原始碼執行和打包的方式，請見 [DEVELOP.md](DEVELOP.md)。
-語音辨識使用 [SenseVoice](https://github.com/FunAudioLLM/SenseVoice) 和 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)，其他元件的授權資訊在壓縮檔的 `app\licenses` 資料夾。
+
+## 授權
+
+本程式採用 [MIT 授權](LICENSE)：可以自由使用、修改和分享，請保留作者資訊。程式依現狀提供，不負擔保責任。
+
+語音模型不屬於 MIT 授權的範圍：
+
+- **SenseVoice Small**：作者為 [FunAudioLLM](https://github.com/FunAudioLLM/SenseVoice)（阿里巴巴集團），依 [FunASR 模型授權協議](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE)使用。協議註明模型僅供參考和學習使用，分享時須註明來源與作者，並保留模型名稱。
+
+語音辨識程式使用 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)（Apache 2.0）。其他元件的授權資訊在壓縮檔的 `app\licenses` 資料夾。

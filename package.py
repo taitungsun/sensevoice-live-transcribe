@@ -13,6 +13,7 @@ for pkg in ("sherpa-onnx", "numpy", "sounddevice", "cffi", "opencc-python-reimpl
         if any(w in f.name.upper() for w in ("LICEN", "COPYING", "NOTICE")) and f.suffix not in (".py", ".pyc"):
             shutil.copy(f.locate(), os.path.join(lic, f"{pkg}_{f.name}.txt"))
 shutil.copy(os.path.join(sys.base_prefix, "LICENSE.txt"), os.path.join(lic, "python.txt"))
+shutil.copy(os.path.join(ROOT, "LICENSE"), os.path.join(lic, "sensevoice-live-transcribe.txt"))
 with open(os.path.join(lic, "NOTICE.txt"), "w", encoding="utf-8") as f:
     f.write("""This program includes:
 - SenseVoice Small speech model (FunAudioLLM / Alibaba Group), sherpa-onnx export by csukuangfj

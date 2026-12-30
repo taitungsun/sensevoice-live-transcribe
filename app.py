@@ -14,7 +14,7 @@ from tkinter import filedialog, messagebox
 import notice
 from widgets import FONT, Meter, Pill, icon_font, wrap_text
 
-VERSION = "0.7.3"
+VERSION = "0.7.4"
 TITLE = "SPEDKIT 即時字幕"
 BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "sensevoice-live-transcribe")
