@@ -1,4 +1,5 @@
 """Rounded buttons and the sound meter, drawn smoothly without extra libraries."""
+import re
 import tkinter as tk
 import tkinter.font as tkfont
 
@@ -10,6 +11,22 @@ FONT = "Microsoft JhengHei UI"
 def icon_font(root):
     have = set(tkfont.families(root))
     return next((f for f in ("Segoe Fluent Icons", "Segoe MDL2 Assets") if f in have), None)
+
+
+def wrap_text(text, font, width):
+    """Line breaks for Chinese: no punctuation at the start of a line, no split English words."""
+    lines, line = [], ""
+    for part in re.findall(r"[A-Za-z0-9'-]+|.", text):
+        if line and font.measure(line + part) > width and part not in "，。、；：？！」）":
+            # Take the last character along when the next one would leave punctuation alone.
+            lines.append(line.rstrip())
+            line = part.lstrip()
+        else:
+            line += part
+    if lines and len(line) <= 3:        # no last line of one or two characters
+        need = 4 - len(line)
+        line, lines[-1] = lines[-1][-need:] + line, lines[-1][:-need]
+    return "\n".join(lines + [line])
 
 
 def rounded(w, h, radius, fill, behind):
@@ -31,7 +48,7 @@ class Pill(tk.Canvas):
         self.label, self.icon = label, icon
         self.font = tkfont.Font(self, family=FONT, size=size, weight="bold" if bold else "normal")
         name = icon_font(self)
-        self.ifont = tkfont.Font(self, family=name, size=size) if name else None
+        self.ifont = tkfont.Font(self, family=name, size=size + 3) if name else None
         self.colors = ("#444444", "#555555", "#FFFFFF", "#000000")
         self.pad, self.gap = round(15 * self.k), round(8 * self.k)
         self.h = round((size * 1.34 + 24) * self.k)

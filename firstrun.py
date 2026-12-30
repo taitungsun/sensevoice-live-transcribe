@@ -1,11 +1,12 @@
-"""First-run guide: choose a microphone, choose the text size, try one sentence."""
+"""First-run guide: read the notice, choose a microphone, choose the text size, try one sentence."""
 import os
 import tkinter as tk
 
+import notice
 from widgets import FONT, Meter, Pill
 
 SAMPLE = "今天天氣很好，我們一起去上課。"
-TITLES = ("選擇麥克風", "調整字的大小和顏色", "試說一句話")
+TITLES = (notice.TITLE, "選擇麥克風", "調整字的大小和顏色", "試說一句話")
 CHECK, BACK, NEXT = "\ue73e", "\ue72b", "\ue72a"
 
 
@@ -18,8 +19,7 @@ class Setup:
         self.frame.place(x=0, y=0, relwidth=1, relheight=1)
         self.choice = tk.StringVar(value=app.cfg["mic"] or "")
         self.names = [n for _, n in microphones()]
-        app.root.minsize(app.root.minsize()[0], self.px(580))   # room for every page
-        app.engine.start()
+        app.root.minsize(app.root.minsize()[0], self.px(650))   # room for every page
         self.draw()
 
     # ---- pages ------------------------------------------------------------
@@ -41,17 +41,25 @@ class Setup:
         self.frame.config(bg=c["bg"])
         bar = tk.Frame(self.frame, bg=c["bar"], padx=px(24), pady=px(14))
         bar.pack(side="bottom", fill="x")
-        last = self.step == 2
-        self.pill(bar, "開始使用" if last else "下一步", self.next, CHECK if last else NEXT, True).pack(side="right")
+        last = self.step == 3
+        self.pill(bar, "開始使用" if last else "下一步" if self.step else "我知道了", self.next,
+                  NEXT if self.step in (1, 2) else CHECK, True).pack(side="right")
         if self.step:
             self.pill(bar, "上一步", self.back, BACK).pack(side="right", padx=px(8))
-        else:
+        if self.step == 1:
             self.pill(bar, "略過設定", self.finish).pack(side="left")
         body = tk.Frame(self.frame, bg=c["bg"], padx=px(56), pady=px(28))
         body.pack(fill="both", expand=True)
-        self.label(body, f"第 {self.step + 1} 步，共 3 步", 13, c["dim"]).pack(anchor="w")
+        self.label(body, f"第 {self.step + 1} 步，共 4 步", 13, c["dim"]).pack(anchor="w")
         self.label(body, TITLES[self.step], 26, c["fg"], True).pack(anchor="w", pady=(0, px(12)))
-        (self.page_mic, self.page_look, self.page_try)[self.step](body)
+        (self.page_notice, self.page_mic, self.page_look, self.page_try)[self.step](body)
+
+    def page_notice(self, body):
+        tk.Frame(body, bg=self.c["bg"], height=self.px(8)).pack()
+        self.app.terms(body, self.c["bg"], self.px(670), gap=9)
+        foot = tk.Frame(body, bg=self.c["bg"])
+        foot.pack(side="bottom", fill="x")
+        self.app.credits(foot, self.c["bg"])
 
     def page_mic(self, body):
         c, px = self.c, self.px
@@ -88,8 +96,6 @@ class Setup:
     def page_try(self, body):
         c, px = self.c, self.px
         self.label(body, "請唸：" + SAMPLE, 18, c["btnfg"]).pack(anchor="w")
-        self.label(body, "字幕會有錯字，只能輔助。數字、日期和作業，請老師同時寫在黑板上。",
-                   14, c["dim"]).pack(side="bottom", anchor="w")
         self.status = self.label(body, "", 15, c["meter"], True)
         self.status.pack(side="bottom", anchor="w", pady=px(8))
         self.result = self.wrap(self.label(body, "", self.app.cfg["size"], c["fg"], True))
@@ -113,7 +119,7 @@ class Setup:
         self.app.root.after(1200, self.relist)
 
     def relist(self):
-        if not self.done and self.step == 0:
+        if not self.done and self.step == 1:
             self.names = [n for _, n in self.microphones()]
             self.draw()
 
@@ -126,9 +132,10 @@ class Setup:
         self.draw()
 
     def next(self):
-        if self.step == 2:
+        if self.step == 3:
             return self.finish()
         self.step += 1
+        self.app.engine.start()   # only after the notice has been read
         self.draw()
 
     def back(self):
@@ -147,21 +154,21 @@ class Setup:
     def event(self, kind, value):
         if kind == "mic":
             self.mic_ok = value
-        elif self.step == 2 and not self.done and value:
+        elif self.step == 3 and not self.done and value:
             self.heard = value
             self.result.config(text=value, fg=self.c["live"] if kind == "partial" else self.c["fg"])
 
     def tick(self, level):
         if self.done:
             return
-        if self.step == 0:
+        if self.step == 1:
             self.meter.show(level)
             self.loud += level > .45
             if not self.mic_ok:
                 self.status.config(text="沒有聲音，請換一支麥克風，或檢查權限")
             else:
                 self.status.config(text="聽得到聲音，可以按下一步" if self.loud > 8 else "請對著麥克風說話")
-        elif self.step == 2:
+        elif self.step == 3:
             self.status.config(text="沒有聲音，請回上一步換麥克風" if not self.mic_ok else
                                "字幕正常，可以開始使用" if self.heard else
                                "正在聽…" if self.app.ready else "正在準備…")

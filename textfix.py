@@ -60,22 +60,38 @@ def _exact(text):
 
 
 class WordList:
-    """One entry per line: a correct word (matched by sound), or wrong=right."""
+    """Saved one entry per line: wrong=right, or only the correct word (matched by sound)."""
 
     def __init__(self, text=""):
-        self.words, self.pairs = [], []
+        self.pairs, words = [], set()
+        for wrong, right in self.parse(text):
+            if wrong:
+                self.pairs.append((wrong, right))
+            # A corrected word of three or more characters also catches other spellings with the same sound.
+            if self.by_sound(right, 3 if wrong else 2):
+                words.add(right)
+        self.words = sorted(words, key=lambda w: (-len(w), w))
+        self.pairs.sort(key=lambda p: len(p[0]), reverse=True)
+
+    @staticmethod
+    def by_sound(word, least):
+        return len(word) >= least and all("\u4e00" <= c <= "\u9fff" for c in word)
+
+    @staticmethod
+    def parse(text):
+        """[(wrong or "", right), ...] from the saved text."""
+        found = []
         for line in text.splitlines():
             line = line.strip().replace("＝", "=")
-            if not line or line.startswith("#"):
-                continue
-            if "=" in line:
-                wrong, right = (p.strip() for p in line.split("=", 1))
-                if wrong and right:
-                    self.pairs.append((wrong, right))
-            elif len(line) >= 2 and all("\u4e00" <= c <= "\u9fff" for c in line):
-                self.words.append(line)
-        self.words.sort(key=len, reverse=True)
-        self.pairs.sort(key=lambda p: len(p[0]), reverse=True)
+            if line and not line.startswith("#"):
+                wrong, right = (p.strip() for p in line.split("=", 1)) if "=" in line else ("", line)
+                if right:
+                    found.append((wrong, right))
+        return found
+
+    @staticmethod
+    def join(entries):
+        return "\n".join(f"{w}={r}" if w else r for w, r in entries)
 
     def apply(self, text):
         for wrong, right in self.pairs:

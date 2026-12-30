@@ -7,34 +7,36 @@ import queue
 import sys
 import time
 import tkinter as tk
+import tkinter.font as tkfont
+import webbrowser
 from tkinter import filedialog, messagebox
 
-from widgets import FONT, Meter, Pill, icon_font
+import notice
+from widgets import FONT, Meter, Pill, icon_font, wrap_text
 
-VERSION = "0.3.1"
-TITLE = "即時字幕"
+VERSION = "0.7.3"
+TITLE = "SPEDKIT 即時字幕"
 BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "sensevoice-live-transcribe")
+DEFAULTS = {"size": 40, "theme": "dark", "mic": None}
 PARAGRAPH_GAP = 2.5   # a silence this long (seconds) starts a new paragraph
+# Olive is this tool's colour in the SPEDKIT design rules (section 3)
 THEMES = {
     "dark": dict(bg="#13171C", fg="#F7F8FA", live="#FFD166", bar="#1B2128", btn="#2A323C", hover="#374250",
-                 btnfg="#E8ECF0", dim="#8E9AA7", go="#1E7F7D", gohover="#259694", meter="#3CC4C1"),
+                 btnfg="#E8ECF0", dim="#8E9AA7", go="#6B7932", gohover="#5F6C2B", meter="#A9B86A"),
     "light": dict(bg="#FCFBF8", fg="#15191E", live="#0B57B0", bar="#F0EEE8", btn="#FFFFFF", hover="#E2DFD6",
-                  btnfg="#2A323C", dim="#69727C", go="#1E7F7D", gohover="#176664", meter="#1E7F7D"),
+                  btnfg="#2A323C", dim="#69727C", go="#5E6A2B", gohover="#4D5723", meter="#5E6A2B"),
 }
 STOP, STOPHOVER = "#C0392B", "#A93226"
 # Glyphs from the icon font that comes with Windows
 MIC, SQUARE, WARN = "\ue720", "\ue71a", "\ue7ba"
-WORDS_HELP = ("一行寫一個正確的詞，例如人名、課本名詞。\n"
-              "聲音相同時，字幕會自動改成這裡的寫法。\n"
-              "也可以寫「錯的字=對的字」。")
 
 
 class App:
     def __init__(self, engine, wordlist_cls, data=DATA):
         self.engine, self.WordList, self.data = engine, wordlist_cls, data
         os.makedirs(data, exist_ok=True)
-        self.cfg = {"size": 40, "theme": "dark", "mic": None, "geometry": "1200x700", "setup_done": False}
+        self.cfg = {**DEFAULTS, "geometry": "1200x700", "setup_done": False}
         try:
             with open(self._path("settings.json"), encoding="utf-8") as f:
                 self.cfg.update(json.load(f))
@@ -63,7 +65,7 @@ class App:
     def _build(self):
         r = self.root = tk.Tk()
         r.title(TITLE)
-        r.iconbitmap(default=os.path.join(BASE, "icon.ico"))
+        self._icon(os.path.join(BASE, "icon.ico"))
         try:
             r.geometry(self.cfg["geometry"])
         except tk.TclError:
@@ -72,6 +74,15 @@ class App:
         px = lambda n: round(n * k)
         self.bar = tk.Frame(r, padx=px(16), pady=px(12))
         self.bar.pack(side="bottom", fill="x")
+        self.reminder = tk.Frame(r, pady=px(6))
+        self.reminder.pack(side="bottom", fill="x")
+        self.reminder_line = tk.Frame(self.reminder)
+        self.reminder_line.pack()
+        self.reminder_text = tk.Label(self.reminder_line, text=notice.SHORT, font=(FONT, 12))
+        self.reminder_text.pack(side="left")
+        self.guide_link = tk.Label(self.reminder_line, text=notice.TITLE, font=(FONT, 12, "underline"), cursor="hand2")
+        self.guide_link.pack(side="left", padx=(px(8), 0))
+        self.guide_link.bind("<Button-1>", lambda e: self.show_terms())
         self.notice = tk.Frame(r, bg=STOP, pady=px(10))
         inner = tk.Frame(self.notice, bg=STOP)
         inner.pack()
@@ -92,7 +103,7 @@ class App:
         self.buttons = []
         for label, command, icon, gap in (
                 ("清除", self.clear, "\ue74d", 0), ("存檔", self.save, "\ue74e", 6),
-                ("詞庫", self.edit_words, "\ue82d", 18), ("麥克風", self.pick_mic, MIC, 6),
+                ("設定", self.settings_menu, "\ue713", 18),
                 ("黑白", self.flip_theme, "\ue793", 18),
                 ("放大", lambda: self.resize(4), "\ue8e8", 6), ("縮小", lambda: self.resize(-4), "\ue8e7", 6)):
             b = Pill(self.bar, label, command, icon)
@@ -109,6 +120,22 @@ class App:
         r.bind("<Escape>", lambda e: r.attributes("-fullscreen", False))
         r.protocol("WM_DELETE_WINDOW", self.close)
 
+    def _icon(self, path):
+        """Exact icon sizes: Tk alone gives the taskbar a 32-pixel icon, which looks blurred at 24."""
+        self.root.iconbitmap(default=path)
+        self.root.update_idletasks()
+        u = ctypes.windll.user32
+        u.LoadImageW.restype = u.SendMessageW.restype = ctypes.c_void_p
+        u.LoadImageW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+        u.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_void_p]
+        u.GetParent.restype, u.GetParent.argtypes = ctypes.c_void_p, [ctypes.c_void_p]
+        scale = self.root.winfo_fpixels("1i") / 96
+        for which, size in ((0, 16), (1, 24)):      # title bar, taskbar
+            n = round(size * scale)
+            icon = u.LoadImageW(None, path, 1, n, n, 0x10)
+            if icon:
+                u.SendMessageW(u.GetParent(self.root.winfo_id()), 0x80, which, icon)
+
     def _theme(self):
         c = self.c = THEMES.get(self.cfg["theme"], THEMES["dark"])
         size = self.cfg["size"]
@@ -116,6 +143,10 @@ class App:
         self.bar.config(bg=c["bar"])
         self.meter.style(c["meter"], c["bar"])
         self.hint.config(bg=c["bg"], fg=c["dim"])
+        self.reminder.config(bg=c["bg"])
+        self.reminder_line.config(bg=c["bg"])
+        self.reminder_text.config(bg=c["bg"], fg=c["dim"])
+        self.guide_link.config(bg=c["bg"], fg=c["btnfg"])
         self.text.config(bg=c["bg"], fg=c["fg"], font=(FONT, size, "bold"), spacing1=size // 4,
                          spacing2=size // 5, spacing3=size // 4, selectbackground="#3B78C2", selectforeground="white")
         self.text.tag_config("live", foreground=c["live"])
@@ -166,6 +197,14 @@ class App:
         self.show_notice("")
         self.engine.mic_name = self.cfg["mic"]
         self.setup = Setup(self, microphones)
+
+    def reset_settings(self):
+        if messagebox.askokcancel(TITLE, "麥克風、字的大小和顏色會回到預設值，再重新設定一次。\n\n"
+                                  "自訂詞庫和畫面上的字幕不會刪除。", parent=self.root):
+            self.cfg.update(DEFAULTS)
+            self.engine.set_mic(None)
+            self._theme()
+            self.start_setup()
 
     def setup_finished(self):
         self.root.minsize(self.root.minsize()[0], 360)
@@ -268,10 +307,16 @@ class App:
         self.cfg["theme"] = "light" if self.cfg["theme"] == "dark" else "dark"
         self._theme()
 
-    def pick_mic(self):
+    def settings_menu(self, popup=True):
         from engine import microphones
-        menu = tk.Menu(self.root, tearoff=0, font=(FONT, 13), bg=self.c["btn"], fg=self.c["btnfg"],
-                       activebackground=self.c["go"], activeforeground="white", selectcolor=self.c["btnfg"], bd=0)
+        look = dict(tearoff=0, font=(FONT, 13), bg=self.c["btn"], fg=self.c["btnfg"], bd=0,
+                    activebackground=self.c["go"], activeforeground="white", selectcolor=self.c["btnfg"])
+        top = tk.Menu(self.root, **look)
+        menu = tk.Menu(top, **look)
+        top.add_cascade(label="麥克風", menu=menu)
+        top.add_command(label="自訂詞庫（選用）", command=self.edit_words)
+        top.add_separator()
+        top.add_command(label="回復預設設定", command=self.reset_settings)
         choice = tk.StringVar(value=self.cfg["mic"] or "")
 
         def use(name):
@@ -281,37 +326,73 @@ class App:
         menu.add_radiobutton(label="Windows 預設麥克風", variable=choice, value="", command=lambda: use(""))
         for _, name in microphones():
             menu.add_radiobutton(label=name, variable=choice, value=name, command=lambda n=name: use(n))
-        menu.add_separator()
-        menu.add_command(label="重新設定…", command=self.start_setup)
-        self._mic_choice = choice
-        menu.tk_popup(self.root.winfo_pointerx(), self.root.winfo_pointery())
+        self._mic_choice, self.menu = choice, top
+        if popup:
+            top.tk_popup(self.root.winfo_pointerx(), self.root.winfo_pointery())
+
+    def _center(self, w):
+        """Over the main window, but never outside the screen."""
+        w.update_idletasks()
+        r, wide, high = self.root, w.winfo_reqwidth(), w.winfo_reqheight()
+        x = r.winfo_rootx() + (r.winfo_width() - wide) // 2
+        y = r.winfo_rooty() + (r.winfo_height() - high) // 2
+        bottom = r.winfo_vrooty() + r.winfo_vrootheight() - high - 80
+        w.geometry(f"+{x}+{max(r.winfo_vrooty(), min(y, bottom))}")
+
+    def show_terms(self):
+        c, px = self.c, lambda n: round(n * self.k)
+        w = tk.Toplevel(self.root, padx=px(36), pady=px(28), bg=c["bar"])
+        w.title(notice.TITLE)
+        w.transient(self.root)
+        w.resizable(False, False)
+        self.terms(w, c["bar"], px(500))
+        self.credits(w, c["bar"])
+        self._center(w)
+        w.bind("<Escape>", lambda e: w.destroy())
+        w.bindtags((str(w), "Toplevel", "all"))
+        w.grab_set()
+        w.focus_set()
+
+    def credits(self, parent, bg):
+        """Centred under a thin line, as in the footer of the other SPEDKIT tools."""
+        px = lambda n: round(n * self.k)
+        tk.Frame(parent, bg=self.c["btn"], height=1).pack(fill="x", pady=(px(14), px(10)))
+        for parts in ((f"{TITLE} v{VERSION}",),
+                      ("Built with Claude　·　Designed by ", notice.CONTACT)):
+            row = tk.Frame(parent, bg=bg)
+            row.pack()
+            for text in parts:
+                link = text == notice.CONTACT
+                t = tk.Label(row, text=text, font=(FONT, 11, "underline") if link else (FONT, 11), bg=bg, bd=0,
+                             padx=0, fg=self.c["btnfg"] if link else self.c["dim"])
+                t.pack(side="left")
+                if link:
+                    t.config(cursor="hand2")
+                    t.bind("<Button-1>", lambda e: webbrowser.open(notice.CONTACT_URL))
+
+    def terms(self, parent, bg, width, gap=16):
+        """Headings on the left, text on the right."""
+        body = tkfont.Font(self.root, family=FONT, size=14)
+        grid = tk.Frame(parent, bg=bg)
+        grid.pack(anchor="w")
+        gap = round(gap * self.k)
+        for row, (title, text) in enumerate(notice.FULL):
+            tk.Label(grid, text=title, font=(FONT, 14, "bold"), bg=bg, fg=self.c["meter"]).grid(
+                row=row, column=0, sticky="nw", padx=(0, round(28 * self.k)), pady=(0, gap))
+            lines = tk.Frame(grid, bg=bg)
+            lines.grid(row=row, column=1, sticky="nw", pady=(0, gap))
+            for line in wrap_text(text, body, width).split("\n"):
+                tk.Label(lines, text=line, font=body, bg=bg, fg=self.c["fg"], pady=round(self.k)).pack(anchor="w")
 
     def edit_words(self):
-        c, px = self.c, lambda n: round(n * self.k)
-        w = tk.Toplevel(self.root, padx=px(24), pady=px(20), bg=c["bar"])
-        w.title("詞庫")
-        w.transient(self.root)
-        tk.Label(w, text=WORDS_HELP, font=(FONT, 13), justify="left", bg=c["bar"], fg=c["btnfg"]).pack(anchor="w")
-        ok = Pill(w, "儲存", lambda: done(), "\ue74e", 14, True)
-        ok.style(c["go"], c["gohover"], "white", c["bar"])
-        ok.pack(side="bottom", anchor="e")
-        box = tk.Text(w, font=(FONT, 16), width=32, height=10, undo=True, bd=0, padx=px(14), pady=px(12),
-                      bg=c["bg"], fg=c["fg"], insertbackground=c["fg"])
-        box.pack(fill="both", expand=True, pady=px(14))
-        box.insert("1.0", self.words_text)
+        from wordlist_ui import WordWindow
+        self.word_window = WordWindow(self)
 
-        def done():
-            self.words_text = box.get("1.0", "end-1c")
-            self.words = self.WordList(self.words_text)
-            with open(self._path("words.txt"), "w", encoding="utf-8") as f:
-                f.write(self.words_text)
-            w.destroy()
-
-        # Typing a space in the list must not start or stop the captions.
-        w.bindtags((str(w), "Toplevel", "all"))
-        box.bindtags((str(box), "Text", "all"))
-        w.grab_set()
-        box.focus_set()
+    def set_words(self, text):
+        self.words_text = text
+        self.words = self.WordList(text)
+        with open(self._path("words.txt"), "w", encoding="utf-8") as f:
+            f.write(text)
 
     def save(self):
         if not self.content():
@@ -378,6 +459,8 @@ def main():
         return selftest(*sys.argv[2:])
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        # Its own taskbar entry, so Windows uses the window icon
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("SPEDKIT.LiveTranscribe")
     except (AttributeError, OSError):
         pass
     from engine import Engine

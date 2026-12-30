@@ -16,6 +16,21 @@ ok &= check("name by sound", w.apply("請王小明回答"), "請王曉明回答"
 ok &= check("merged zh/z sound", w.apply("光和作用很重要"), "光合作用很重要")
 ok &= check("2 chars needs tone", w.apply("像兩個人，像亮光"), "像兩個人，向量光")
 ok &= check("wrong=right", w.apply("粒線體"), "粒腺體")
+w2 = WordList("王小明=王曉明\n廣絡=網路")
+ok &= check("pair", w2.apply("王小明在廣絡上"), "王曉明在網路上")
+ok &= check("pair also catches the same sound", w2.apply("請王筱明回答"), "請王曉明回答")
+ok &= check("short pair does not spread", w2.apply("往路邊走"), "往路邊走")
+ok &= check("saved form", WordList.join(WordList.parse("a＝b\n\n# x\n特教班")), "a=b\n特教班")
+import tkinter as tk, tkinter.font as tkfont, notice
+from widgets import FONT, wrap_text
+root = tk.Tk(); root.withdraw(); f14 = tkfont.Font(root, family=FONT, size=14)
+for width in range(300, 900, 40):
+    for _, text in notice.FULL:
+        lines = wrap_text(text, f14, width).split("\n")
+        good = "".join(lines).replace(" ", "") == text.replace(" ", "") and not any(l[0] in "，。、" for l in lines) \
+            and not (len(lines) > 1 and len(lines[-1]) < 4) and sum("SenseVoice" in l for l in lines) == text.count("SenseVoice")
+        if not good: ok = check(f"line breaks at {width}", lines, "clean")
+root.destroy()
 ok &= check("empty list", WordList("").apply("你好"), "你好")
 ok &= check("noise", clean("。"), "")
 for raw, want in [("最近發生什麼事情了？。沒事了", "最近發生什麼事情了？沒事了"), ("呃。", ""), ("對，呃，他可以呃離線", "對，他可以離線"),
